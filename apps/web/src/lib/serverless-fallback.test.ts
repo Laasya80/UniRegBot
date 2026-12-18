@@ -54,6 +54,28 @@ describe("Netlify standalone API fallback", () => {
     expect(ask42Data.verdict).toBe("grounded");
     expect(ask42Data.citations.length).toBeGreaterThanOrEqual(1);
 
+    const ask32Req = new NextRequest("http://localhost:3000/api/chat/ask", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        question: "3-2 syllabus",
+        programme: "B.Tech",
+        regulation_code: "R22",
+        admission_batch: "2023-2027",
+      }),
+    });
+    const ask32Res = await handleFallbackApi(ask32Req, ["chat", "ask"]);
+    const ask32Data = (await ask32Res.json()) as {
+      verdict: string;
+      citations: Array<{ page_number: number; quote: string }>;
+    };
+    expect(ask32Data.verdict).toBe("grounded");
+    expect(ask32Data.citations[0].page_number).toBe(6);
+    expect(ask32Data.citations[0].quote).toContain("Machine Learning");
+
     const abstainReq = new NextRequest("http://localhost:3000/api/chat/ask", {
       method: "POST",
       headers: {
