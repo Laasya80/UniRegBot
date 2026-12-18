@@ -1,8 +1,29 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
+import { POST as routePost } from "@/app/api/[...path]/route";
 import { handleFallbackApi } from "./serverless-fallback";
 
 describe("Netlify standalone API fallback", () => {
+  it("handles POST login through the proxy route even after body buffer read", async () => {
+    const prev = process.env.NETLIFY;
+    process.env.NETLIFY = "true";
+    try {
+      const loginReq = new NextRequest("http://localhost:3000/api/auth/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: "student@mrecw.demo", password: "unireg-demo-2026" }),
+      });
+      const res = await routePost(loginReq, { params: Promise.resolve({ path: ["auth", "login"] }) });
+      expect(res.status).toBe(200);
+      const data = (await res.json()) as { token: string; user: { email: string } };
+      expect(data.token).toBeTruthy();
+      expect(data.user.email).toBe("student@mrecw.demo");
+    } finally {
+      if (prev === undefined) delete process.env.NETLIFY;
+      else process.env.NETLIFY = prev;
+    }
+  });
+
   it("authenticates demo accounts, answers 4-2 subjects, abstains on hostel, and runs calculators", async () => {
     const loginReq = new NextRequest("http://localhost:3000/api/auth/login", {
       method: "POST",

@@ -759,7 +759,16 @@ function renderSvgPage(doc: StoredDoc, pageNumber: number): string {
   </svg>`;
 }
 
-export async function handleFallbackApi(req: NextRequest, pathSegments: string[]): Promise<NextResponse> {
+function parseJsonBody(rawBody?: ArrayBuffer): Record<string, unknown> {
+  if (!rawBody || rawBody.byteLength === 0) return {};
+  return JSON.parse(Buffer.from(rawBody).toString("utf-8")) as Record<string, unknown>;
+}
+
+export async function handleFallbackApi(
+  req: NextRequest,
+  pathSegments: string[],
+  rawBody?: ArrayBuffer
+): Promise<NextResponse> {
   const path = "/" + pathSegments.join("/");
   const method = req.method.toUpperCase();
 
@@ -783,7 +792,7 @@ export async function handleFallbackApi(req: NextRequest, pathSegments: string[]
   }
 
   if (path === "/auth/login" && method === "POST") {
-    const body = (await req.json()) as { email?: string; password?: string };
+    const body = (rawBody ? parseJsonBody(rawBody) : await req.json()) as { email?: string; password?: string };
     const user = PROFILES.find((p) => p.email.toLowerCase() === (body.email || "").trim().toLowerCase());
     if (!user || body.password !== "unireg-demo-2026") {
       return NextResponse.json({ detail: "Invalid email or password" }, { status: 401 });
@@ -854,7 +863,7 @@ export async function handleFallbackApi(req: NextRequest, pathSegments: string[]
   const docTransMatch = path.match(/^\/documents\/([^/]+)\/transition$/);
   if (docTransMatch && method === "POST") {
     if (user.role !== "admin") return NextResponse.json({ detail: "Forbidden" }, { status: 403 });
-    const body = (await req.json()) as { target_status: StoredDoc["status"]; review_notes?: string };
+    const body = (rawBody ? parseJsonBody(rawBody) : await req.json()) as { target_status: StoredDoc["status"]; review_notes?: string };
     const doc = docsState.find((d) => d.id === docTransMatch[1] && d.institution_id === user.institution_id);
     if (!doc) return NextResponse.json({ detail: "Document not found" }, { status: 404 });
     doc.status = body.target_status;
@@ -912,7 +921,7 @@ export async function handleFallbackApi(req: NextRequest, pathSegments: string[]
   }
 
   if (path === "/chat/ask" && method === "POST") {
-    const body = (await req.json()) as {
+    const body = (rawBody ? parseJsonBody(rawBody) : await req.json()) as {
       question: string;
       programme?: string;
       regulation_code?: string;
@@ -983,7 +992,7 @@ export async function handleFallbackApi(req: NextRequest, pathSegments: string[]
 
   if (path === "/chat/compare" && method === "POST") {
     if (user.role === "student") return NextResponse.json({ detail: "Forbidden" }, { status: 403 });
-    const body = (await req.json()) as {
+    const body = (rawBody ? parseJsonBody(rawBody) : await req.json()) as {
       topic: string;
       programme: string;
       left_regulation: string;
@@ -1020,7 +1029,7 @@ export async function handleFallbackApi(req: NextRequest, pathSegments: string[]
   }
 
   if (path.startsWith("/calculators/") && method === "POST") {
-    const body = (await req.json()) as Record<string, unknown>;
+    const body = rawBody ? parseJsonBody(rawBody) : ((await req.json()) as Record<string, unknown>);
     const prog = String(body.programme || "B.Tech");
     const reg = String(body.regulation_code || "R22");
     const rule = getRuleForScope(user.institution_id, prog, reg);
@@ -1168,7 +1177,7 @@ export async function handleFallbackApi(req: NextRequest, pathSegments: string[]
   }
 
   if (path === "/workspace/notes" && method === "POST") {
-    const body = (await req.json()) as {
+    const body = (rawBody ? parseJsonBody(rawBody) : await req.json()) as {
       document_id?: string | null;
       page_number?: number | null;
       clause_ref?: string | null;

@@ -3,15 +3,25 @@ import { handleFallbackApi } from "@/lib/serverless-fallback";
 
 const CONFIGURED_BACKEND = process.env.FASTAPI_INTERNAL_URL;
 
+function isCloudServerless(): boolean {
+  return Boolean(
+    process.env.NETLIFY === "true" ||
+      process.env.AWS_LAMBDA_FUNCTION_NAME ||
+      process.env.LAMBDA_TASK_ROOT
+  );
+}
+
 async function proxyRequest(
   req: NextRequest,
   context: { params: Promise<{ path: string[] }> }
 ) {
   const { path } = await context.params;
+  const hasBody = !["GET", "HEAD"].includes(req.method);
+  const body = hasBody ? await req.arrayBuffer() : undefined;
 
   // On Netlify without a configured FASTAPI_INTERNAL_URL, serve the standalone runtime directly
-  if (!CONFIGURED_BACKEND && process.env.NETLIFY === "true") {
-    return handleFallbackApi(req, path);
+  if (!CONFIGURED_BACKEND && isCloudServerless()) {
+    return handleFallbackApi(req, path, body);
   }
 
   const backendBase = CONFIGURED_BACKEND || "http://127.0.0.1:8000";
@@ -24,9 +34,6 @@ async function proxyRequest(
     const val = req.headers.get(name);
     if (val) headers.set(name, val);
   }
-
-  const hasBody = !["GET", "HEAD"].includes(req.method);
-  const body = hasBody ? await req.arrayBuffer() : undefined;
 
   try {
     const upstream = await fetch(targetUrl.toString(), {
@@ -51,7 +58,7 @@ async function proxyRequest(
     });
   } catch {
     if (!CONFIGURED_BACKEND) {
-      return handleFallbackApi(req, path);
+      return handleFallbackApi(req, path, body);
     }
     return NextResponse.json(
       {
