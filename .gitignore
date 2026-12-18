@@ -19,6 +19,9 @@ apps/web/tsconfig.tsbuildinfo
 # Local runtime database & private PDFs
 apps/api/data/
 
+# Netlify local state
+.netlify/
+
 # OS & editor files
 .DS_Store
 Thumbs.db

@@ -1,13 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
+import { handleFallbackApi } from "@/lib/serverless-fallback";
 
-const BACKEND_BASE = process.env.FASTAPI_INTERNAL_URL || "http://127.0.0.1:8000";
+const CONFIGURED_BACKEND = process.env.FASTAPI_INTERNAL_URL;
 
 async function proxyRequest(
   req: NextRequest,
   context: { params: Promise<{ path: string[] }> }
 ) {
   const { path } = await context.params;
-  const targetUrl = new URL(`/api/${path.join("/")}`, BACKEND_BASE);
+
+  // On Netlify without a configured FASTAPI_INTERNAL_URL, serve the standalone runtime directly
+  if (!CONFIGURED_BACKEND && process.env.NETLIFY === "true") {
+    return handleFallbackApi(req, path);
+  }
+
+  const backendBase = CONFIGURED_BACKEND || "http://127.0.0.1:8000";
+  const targetUrl = new URL(`/api/${path.join("/")}`, backendBase);
   targetUrl.search = req.nextUrl.search;
 
   const headers = new Headers();
@@ -42,10 +50,13 @@ async function proxyRequest(
       headers: respHeaders,
     });
   } catch {
+    if (!CONFIGURED_BACKEND) {
+      return handleFallbackApi(req, path);
+    }
     return NextResponse.json(
       {
         detail:
-          "UniRegBot API backend is unreachable at 127.0.0.1:8000. Please ensure the FastAPI server is running.",
+          "UniRegBot API backend is unreachable. Please verify FASTAPI_INTERNAL_URL.",
       },
       { status: 502 }
     );
