@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: uniregbot-api
+    runtime: docker
+    rootDir: apps/api
+    dockerfilePath: ./Dockerfile
+    plan: free
+    envVars:
+      - key: UNIREG_STORAGE_MODE
+        value: local
+      - key: UNIREG_SESSION_SECRET
+        generateValue: true
