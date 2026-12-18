@@ -1,0 +1,1 @@
+"""UniRegBot FastAPI backend package."""

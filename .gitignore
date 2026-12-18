@@ -1,0 +1,25 @@
+# Dependencies & virtual environments
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Next.js build & caches
+apps/web/.next/
+apps/web/out/
+apps/web/tsconfig.tsbuildinfo
+.turbo/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# Local runtime database & private PDFs
+apps/api/data/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log
